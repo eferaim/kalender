@@ -104,6 +104,9 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  static const int _basePage = 10000;
+  final DateTime _anchor = day(DateTime.now());
+
   int view = 1; // 0 tahun, 1 bulan, 2 minggu, 3 hari
   DateTime sel = day(DateTime.now());
   List<Ev> events = [];
@@ -111,7 +114,11 @@ class _HomeState extends State<Home> {
   bool showHijri = true;
   SharedPreferences? prefs;
   Timer? timer;
+
   final scroll = ScrollController(initialScrollOffset: 7 * 60);
+  late final PageController _yearCtrl = PageController(initialPage: _basePage);
+  late final PageController _monthCtrl = PageController(initialPage: _basePage);
+  late final PageController _timeCtrl = PageController(initialPage: _basePage);
 
   @override
   void initState() {
@@ -124,7 +131,49 @@ class _HomeState extends State<Home> {
   void dispose() {
     timer?.cancel();
     scroll.dispose();
+    _yearCtrl.dispose();
+    _monthCtrl.dispose();
+    _timeCtrl.dispose();
     super.dispose();
+  }
+
+  int _monthDiff(DateTime d) => (d.year - _anchor.year) * 12 + (d.month - _anchor.month);
+  int _weekDiff(DateTime d) => plus(d, -(d.weekday % 7)).difference(plus(_anchor, -(_anchor.weekday % 7))).inDays ~/ 7;
+  int _dayDiff(DateTime d) => day(d).difference(_anchor).inDays;
+
+  void _syncControllers({bool animate = false}) {
+    final dur = const Duration(milliseconds: 350);
+    const curve = Curves.easeOutCubic;
+    void move(PageController c, int target) {
+      if (!c.hasClients) return;
+      if (animate) {
+        c.animateToPage(target, duration: dur, curve: curve);
+      } else {
+        c.jumpToPage(target);
+      }
+    }
+
+    if (view == 0) move(_yearCtrl, _basePage + (sel.year - _anchor.year));
+    if (view == 1) move(_monthCtrl, _basePage + _monthDiff(sel));
+    if (view == 2) move(_timeCtrl, _basePage + _weekDiff(sel));
+    if (view == 3) move(_timeCtrl, _basePage + _dayDiff(sel));
+  }
+
+  void _switchView(int v, [DateTime? date]) {
+    setState(() {
+      if (date != null) sel = day(date);
+      view = v;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncControllers(animate: false));
+  }
+
+  void _jumpToday() {
+    final now = day(DateTime.now());
+    setState(() {
+      sel = now;
+      if (view == 0) view = 1;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncControllers(animate: true));
   }
 
   Future<void> load() async {
@@ -176,31 +225,16 @@ class _HomeState extends State<Home> {
     await sheet(EventForm(
       event: e,
       initial: DateTime(sel.year, sel.month, sel.day, (now.hour + 1).clamp(0, 23)),
-      onSave: (v) => change(() {
-        e == null ? events.add(v) : events[events.indexOf(e)] = v;
-        sel = day(v.start);
-      }),
+      onSave: (v) {
+        change(() {
+          e == null ? events.add(v) : events[events.indexOf(e)] = v;
+          sel = day(v.start);
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _syncControllers(animate: true));
+      },
       onDelete: () => change(() => events.remove(e)),
     ));
   }
-
-  void step(int dir) => setState(() {
-        if (view == 0) {
-          sel = DateTime(sel.year + dir);
-        } else if (view == 1) {
-          sel = DateTime(sel.year, sel.month + dir);
-        } else {
-          sel = plus(sel, dir * (view == 2 ? 7 : 1));
-        }
-      });
-
-  Widget swipe(Widget child) => GestureDetector(
-        onHorizontalDragEnd: (d) {
-          final v = d.primaryVelocity ?? 0;
-          if (v.abs() > 100) step(v < 0 ? 1 : -1);
-        },
-        child: child,
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +248,7 @@ class _HomeState extends State<Home> {
         leading: view == 0
             ? null
             : TextButton.icon(
-                onPressed: () => setState(() => view = view == 1 ? 0 : 1),
+                onPressed: () => _switchView(view == 1 ? 0 : 1),
                 icon: const Icon(CupertinoIcons.chevron_back),
                 label: Text(back, maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
               ),
@@ -222,7 +256,7 @@ class _HomeState extends State<Home> {
           PopupMenuButton<int>(
             icon: const Icon(CupertinoIcons.list_bullet, color: red),
             tooltip: 'Ganti tampilan',
-            onSelected: (v) => setState(() => view = v),
+            onSelected: (v) => _switchView(v),
             itemBuilder: (c) => [
               for (final (i, t) in ['Tahun', 'Bulan', 'Minggu', 'Hari'].indexed) CheckedPopupMenuItem(value: i, checked: view == i, child: Text(t)),
             ],
@@ -231,50 +265,85 @@ class _HomeState extends State<Home> {
           IconButton(onPressed: () => edit(), icon: const Icon(CupertinoIcons.add, color: red)),
         ],
       ),
-      body: SafeArea(child: view == 0 ? swipe(year()) : view == 1 ? swipe(month()) : timeline()),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(anim),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(view),
+            child: view == 0
+                ? yearPager()
+                : view == 1
+                    ? monthPager()
+                    : timelinePager(),
+          ),
+        ),
+      ),
       bottomNavigationBar: SafeArea(
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          TextButton(
-            onPressed: () => setState(() {
-              sel = day(DateTime.now());
-              if (view == 0) view = 1;
-            }),
-            child: const Text('Hari Ini'),
-          ),
+          TextButton(onPressed: _jumpToday, child: const Text('Hari Ini')),
           TextButton(onPressed: calendars, child: const Text('Kalender')),
-          TextButton(onPressed: inbox, child: Badge(isLabelVisible: unread > 0, backgroundColor: red, label: Text('$unread'), child: const Text('Kotak Masuk  '))),
+          TextButton(
+            onPressed: inbox,
+            child: Badge(
+              isLabelVisible: unread > 0,
+              backgroundColor: red,
+              label: Text('$unread'),
+              child: const Text('Kotak Masuk  '),
+            ),
+          ),
         ]),
       ),
     );
   }
 
-  Widget year() => LayoutBuilder(
-        builder: (context, box) => ListView(padding: const EdgeInsets.all(12), children: [
-          Text('${sel.year}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: red)),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: box.maxWidth > 600 ? 1.2 : .82,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            children: [
-              for (var m = 1; m <= 12; m++)
-                InkWell(
-                  onTap: () => setState(() {
-                    sel = DateTime(sel.year, m);
-                    view = 1;
-                  }),
-                  child: FittedBox(alignment: Alignment.topCenter, child: mini(m)),
-                ),
-            ],
-          ),
-        ]),
+  Widget yearPager() => PageView.builder(
+        controller: _yearCtrl,
+        physics: const BouncingScrollPhysics(),
+        onPageChanged: (p) => setState(() {
+          final targetYear = _anchor.year + (p - _basePage);
+          sel = DateTime(targetYear, sel.month, 1);
+        }),
+        itemBuilder: (c, p) => year(_anchor.year + (p - _basePage)),
       );
 
-  Widget mini(int m) {
-    final offset = DateTime(sel.year, m).weekday % 7;
-    final count = DateTime(sel.year, m + 1, 0).day;
+  Widget year(int y) => LayoutBuilder(
+        builder: (context, box) => ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.all(12),
+          children: [
+            Text('$y', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: red)),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: box.maxWidth > 600 ? 1.2 : .82,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              children: [
+                for (var m = 1; m <= 12; m++)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _switchView(1, DateTime(y, m, 1)),
+                    child: FittedBox(alignment: Alignment.topCenter, child: mini(y, m)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget mini(int y, int m) {
+    final offset = DateTime(y, m).weekday % 7;
+    final count = DateTime(y, m + 1, 0).day;
     return SizedBox(
       width: 140,
       height: 150,
@@ -286,10 +355,10 @@ class _HomeState extends State<Home> {
               width: 20,
               height: 20,
               alignment: Alignment.center,
-              decoration: i >= offset && same(DateTime(sel.year, m, i - offset + 1), DateTime.now()) ? const BoxDecoration(color: red, shape: BoxShape.circle) : null,
+              decoration: i >= offset && same(DateTime(y, m, i - offset + 1), DateTime.now()) ? const BoxDecoration(color: red, shape: BoxShape.circle) : null,
               child: i < offset
                   ? null
-                  : Text('${i - offset + 1}', style: TextStyle(fontSize: 10, color: same(DateTime(sel.year, m, i - offset + 1), DateTime.now()) ? Colors.white : null)),
+                  : Text('${i - offset + 1}', style: TextStyle(fontSize: 10, color: same(DateTime(y, m, i - offset + 1), DateTime.now()) ? Colors.white : null)),
             ),
         ]),
       ]),
@@ -300,16 +369,34 @@ class _HomeState extends State<Home> {
     final selected = same(d, sel), today = same(d, DateTime.now());
     final h = toHijri(d);
     return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: () => setState(() => sel = d),
       child: SizedBox(
         height: 58,
         child: Column(children: [
-          Container(
-            width: 30,
-            height: 30,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? (today ? red : Theme.of(context).colorScheme.onSurface) : null),
-            child: Text('${d.day}', style: TextStyle(fontSize: 17, color: selected ? Theme.of(context).colorScheme.surface : today ? red : null)),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? (today ? red : Theme.of(context).colorScheme.onSurface) : Colors.transparent,
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: selected || today ? FontWeight.w600 : FontWeight.normal,
+                color: selected
+                    ? Theme.of(context).colorScheme.surface
+                    : today
+                        ? red
+                        : Theme.of(context).colorScheme.onSurface,
+              ),
+              child: Text('${d.day}'),
+            ),
           ),
           if (showHijri) Text(h.$1 == 1 ? hijri[h.$2 - 1] : '${h.$1}', maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 9, color: Colors.grey)),
           if (dots)
@@ -321,23 +408,49 @@ class _HomeState extends State<Home> {
     );
   }
 
-  Widget month() {
-    final offset = DateTime(sel.year, sel.month).weekday % 7;
-    final count = DateTime(sel.year, sel.month + 1, 0).day;
+  Widget monthPager() => PageView.builder(
+        controller: _monthCtrl,
+        physics: const BouncingScrollPhysics(),
+        onPageChanged: (p) => setState(() {
+          final target = DateTime(_anchor.year, _anchor.month + (p - _basePage), 1);
+          final maxDay = DateTime(target.year, target.month + 1, 0).day;
+          sel = DateTime(target.year, target.month, sel.day.clamp(1, maxDay));
+        }),
+        itemBuilder: (c, p) {
+          final m = DateTime(_anchor.year, _anchor.month + (p - _basePage), 1);
+          return month(m);
+        },
+      );
+
+  Widget month(DateTime m) {
+    final offset = DateTime(m.year, m.month).weekday % 7;
+    final count = DateTime(m.year, m.month + 1, 0).day;
     final total = ((offset + count) / 7).ceil() * 7;
-    final list = on(sel);
-    return ListView(children: [
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(bulan[sel.month - 1], style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold))),
-      Row(children: [for (final h in hari) Expanded(child: Text(h, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.grey)))]),
-      for (var r = 0; r < total; r += 7)
-        Row(children: [
-          for (var i = r; i < r + 7; i++) Expanded(child: i < offset || i >= offset + count ? const SizedBox() : cell(DateTime(sel.year, sel.month, i - offset + 1))),
-        ]),
-      const Divider(),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(tanggal(sel), style: const TextStyle(fontWeight: FontWeight.w600))),
-      if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Tidak Ada Acara'))),
-      for (final e in list) tile(e, sel),
-    ]);
+    final activeDate = m.year == sel.year && m.month == sel.month ? sel : m;
+    final list = on(activeDate);
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(bulan[m.month - 1], style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold))),
+        Row(children: [for (final h in hari) Expanded(child: Text(h, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.grey)))]),
+        for (var r = 0; r < total; r += 7)
+          Row(children: [
+            for (var i = r; i < r + 7; i++) Expanded(child: i < offset || i >= offset + count ? const SizedBox() : cell(DateTime(m.year, m.month, i - offset + 1))),
+          ]),
+        const Divider(),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(tanggal(activeDate), style: const TextStyle(fontWeight: FontWeight.w600))),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: Column(
+            key: ValueKey('${activeDate.toIso8601String()}_${list.length}'),
+            children: [
+              if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Tidak Ada Acara'))),
+              for (final e in list) tile(e, activeDate),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget check(Ev e, DateTime d) => InkWell(
@@ -353,16 +466,30 @@ class _HomeState extends State<Home> {
         onTap: tap ?? () => edit(e),
       );
 
-  Widget timeline() {
-    final first = view == 2 ? plus(sel, -(sel.weekday % 7)) : sel;
+  Widget timelinePager() => PageView.builder(
+        controller: _timeCtrl,
+        physics: const BouncingScrollPhysics(),
+        onPageChanged: (p) => setState(() {
+          final delta = p - _basePage;
+          sel = view == 2 ? plus(_anchor, delta * 7) : plus(_anchor, delta);
+        }),
+        itemBuilder: (c, p) {
+          final delta = p - _basePage;
+          final target = view == 2 ? plus(_anchor, delta * 7) : plus(_anchor, delta);
+          return timeline(target);
+        },
+      );
+
+  Widget timeline(DateTime focus) {
+    final first = view == 2 ? plus(focus, -(focus.weekday % 7)) : focus;
     final days = List.generate(view == 2 ? 7 : 1, (i) => plus(first, i));
-    final week = plus(sel, -(sel.weekday % 7));
+    final week = plus(focus, -(focus.weekday % 7));
     final now = DateTime.now();
     final top = now.hour * 60.0 + now.minute;
     return Column(children: [
-      swipe(Row(children: [
+      Row(children: [
         for (var i = 0; i < 7; i++) Expanded(child: Column(children: [Text(hari[i], style: const TextStyle(fontSize: 11)), cell(plus(week, i), dots: false)])),
-      ])),
+      ]),
       if (days.any((d) => on(d).any((e) => e.b('allDay'))))
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 90),
@@ -372,6 +499,7 @@ class _HomeState extends State<Home> {
       Expanded(
         child: SingleChildScrollView(
           controller: scroll,
+          physics: const BouncingScrollPhysics(),
           child: LayoutBuilder(builder: (context, box) {
             final width = (box.maxWidth - 50) / days.length;
             return SizedBox(
@@ -456,10 +584,7 @@ class _HomeState extends State<Home> {
               Padding(padding: const EdgeInsets.only(left: 16, top: 8), child: Text(tanggal(e.start))),
               tile(e, e.start, () {
                 Navigator.pop(c);
-                setState(() {
-                  sel = day(e.start);
-                  view = 3;
-                });
+                _switchView(3, e.start);
               }),
             ],
           ]),
