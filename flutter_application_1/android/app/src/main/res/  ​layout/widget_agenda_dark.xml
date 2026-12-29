@@ -10,7 +10,7 @@
         android:id="@+id/w_dark_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="HARI INI • SELASA 29 DES"
+        android:text="HARI INI"
         android:textColor="#64D2FF"
         android:textSize="12sp"
         android:textStyle="bold" />
