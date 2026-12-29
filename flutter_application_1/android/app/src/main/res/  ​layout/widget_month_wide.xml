@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:padding="14dp"
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_bg_white">
+
+    <!-- Bagian Kiri: Bulan, Hari, Tanggal Besar -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/wm_month"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="DESEMBER"
+            android:textColor="#8E8E93"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wm_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Selasa"
+            android:textColor="#FF3B30"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wm_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="29"
+            android:textColor="#000000"
+            android:textSize="40sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bagian Kanan: Kalender Mini 1 Bulan -->
+    <TextView
+        android:id="@+id/wm_grid"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.8"
+        android:gravity="center"
+        android:fontFamily="monospace"
+        android:lineSpacingExtra="3dp"
+        android:text="M  S  S  R  K  J  S\n 1  2  3  4  5  6  7"
+        android:textColor="#1C1C1E"
+        android:textSize="10.5sp" />
+</LinearLayout>
