@@ -43,7 +43,7 @@ class MonthWideWidget : HomeWidgetProvider() {
         val today = cal.get(Calendar.DAY_OF_MONTH)
         val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         cal.set(Calendar.DAY_OF_MONTH, 1)
-        val firstDayOffset = cal.get(Calendar.DAY_OF_WEEK) - 1 // Minggu = 0
+        val firstDayOffset = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Senin = 0
 
         val ssb = SpannableStringBuilder()
         val header = " M  S  S  R  K  J  S\n"

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const red = Color(0xFFFF3B30);
@@ -15,6 +17,7 @@ final themeMode = ValueNotifier(ThemeMode.system);
 
 DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
 DateTime plus(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+int utcDay(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 bool same(DateTime a, DateTime b) => day(a) == day(b);
 String two(int n) => n.toString().padLeft(2, '0');
 String jam(DateTime d) => '${two(d.hour)}.${two(d.minute)}';
@@ -36,21 +39,49 @@ Color card(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? const 
 class Ev {
   Ev(this.data);
   final Map<String, dynamic> data;
-  String s(String k) => data[k] as String? ?? '';
-  int n(String k, [int d = 0]) => data[k] as int? ?? d;
-  bool b(String k) => data[k] as bool? ?? false;
+  String s(String k) {
+    final value = data[k];
+    return value is String ? value : '';
+  }
+  int n(String k, [int d = 0]) {
+    final value = data[k];
+    return value is int ? value : d;
+  }
+  bool b(String k) {
+    final value = data[k];
+    return value is bool ? value : false;
+  }
   String get title => s('title').isEmpty ? '(Tanpa judul)' : s('title');
-  DateTime get start => DateTime.parse(s('start'));
-  DateTime get end => DateTime.parse(s('end'));
-  Color get color => cals[n('cal')].$2;
-  List<String> get done => List<String>.from(data['done'] as List? ?? []);
+  DateTime get start {
+    try {
+      return DateTime.parse(s('start'));
+    } catch (_) {
+      return DateTime.now();
+    }
+  }
+  DateTime get end {
+    try {
+      return DateTime.parse(s('end'));
+    } catch (_) {
+      return start;
+    }
+  }
+  Color get color {
+    final index = n('cal');
+    return index >= 0 && index < cals.length ? cals[index].$2 : red;
+  }
+  List<String> get done {
+    final value = data['done'];
+    if (value is! List) return <String>[];
+    return value.whereType<String>().toList();
+  }
 
   bool on(DateTime d) {
     final x = day(d), a = day(start);
     if (x.isBefore(a)) return false;
     return switch (n('repeat')) {
       1 => true,
-      2 => x.weekday == a.weekday,
+      2 => x.weekday == a.weekday && (utcDay(x) - utcDay(a)) % 7 == 0,
       3 => x.day == a.day,
       4 => x.day == a.day && x.month == a.month,
       _ => !x.isAfter(day(end)),
@@ -138,7 +169,11 @@ class _HomeState extends State<Home> {
   }
 
   int _monthDiff(DateTime d) => (d.year - _anchor.year) * 12 + (d.month - _anchor.month);
-  int _weekDiff(DateTime d) => plus(d, -(d.weekday % 7)).difference(plus(_anchor, -(_anchor.weekday % 7))).inDays ~/ 7;
+  int _weekDiff(DateTime d) {
+    final target = plus(d, -(d.weekday % 7));
+    final anchor = plus(_anchor, -(_anchor.weekday % 7));
+    return (utcDay(target) - utcDay(anchor)) ~/ 7;
+  }
   int _dayDiff(DateTime d) => day(d).difference(_anchor).inDays;
 
   void _syncControllers({bool animate = false}) {
@@ -181,26 +216,81 @@ class _HomeState extends State<Home> {
     if (!mounted) return;
     final raw = p.getString('events');
     final t = day(DateTime.now());
+    var loaded = <Ev>[];
+    if (raw != null) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          loaded = decoded.whereType<Map>().map((e) {
+            final data = Map<String, dynamic>.from(e);
+            try {
+              DateTime.parse(data['start'] as String? ?? '');
+              DateTime.parse(data['end'] as String? ?? '');
+            } catch (_) {
+              data['start'] = t.toIso8601String();
+              data['end'] = t.add(const Duration(hours: 1)).toIso8601String();
+            }
+            return Ev(data);
+          }).toList();
+        }
+      } catch (_) {
+        loaded = [];
+      }
+    }
     setState(() {
       prefs = p;
       showHijri = p.getBool('hijri') ?? true;
-      themeMode.value = ThemeMode.values[p.getInt('theme') ?? 0];
-      events = raw != null
-          ? (jsonDecode(raw) as List).map((e) => Ev(Map<String, dynamic>.from(e as Map))).toList()
-          : [
+      final savedTheme = p.getInt('theme') ?? ThemeMode.system.index;
+      themeMode.value = savedTheme >= 0 && savedTheme < ThemeMode.values.length
+          ? ThemeMode.values[savedTheme]
+          : ThemeMode.system;
+      hidden = (p.getStringList('hidden_calendars') ?? []).map(int.tryParse).whereType<int>().toSet();
+      events = raw == null
+          ? [
               make('Rapat Tim', t.add(const Duration(hours: 9)), cal: 1, loc: 'Ruang Rapat', travel: 30),
               make('Makan Siang Keluarga', t.add(const Duration(hours: 12)), cal: 2),
               make('Bayar tagihan listrik', t.add(const Duration(hours: 15)), task: true),
               make('Undangan Syukuran', plus(t, 2).add(const Duration(hours: 18)), cal: 2, inv: 1),
               make('Undangan Presentasi', plus(t, 3).add(const Duration(hours: 10)), cal: 1, inv: 1),
-            ];
+            ]
+          : loaded;
     });
+    _updateWidgets();
   }
 
   void save() {
     prefs?.setString('events', jsonEncode(events.map((e) => e.data).toList()));
     prefs?.setBool('hijri', showHijri);
     prefs?.setInt('theme', themeMode.value.index);
+    prefs?.setStringList('hidden_calendars', hidden.map((e) => '$e').toList());
+    _updateWidgets();
+  }
+
+  Future<void> _updateWidgets() async {
+    final today = day(DateTime.now());
+    final todayEvents = on(today);
+    await HomeWidget.saveWidgetData<String>(
+      'events_dark',
+      todayEvents.isEmpty
+          ? 'Tidak ada acara hari ini'
+          : todayEvents.map((e) => '${jam(e.start)}  ${e.title}').join('\n'),
+    );
+    for (var i = 0; i < 3; i++) {
+      await HomeWidget.saveWidgetData<String>(
+        'event_${i + 1}',
+        i < todayEvents.length
+            ? '${jam(todayEvents[i].start)}  ${todayEvents[i].title}'
+            : '',
+      );
+    }
+    await HomeWidget.updateWidget(
+      androidName: 'AgendaDarkWidget',
+    );
+    await HomeWidget.updateWidget(
+      androidName: 'AgendaLightWidget',
+    );
+    await HomeWidget.updateWidget(androidName: 'DateRedWidget');
+    await HomeWidget.updateWidget(androidName: 'MonthWideWidget');
   }
 
   void change(VoidCallback f) {
@@ -471,11 +561,15 @@ class _HomeState extends State<Home> {
         physics: const BouncingScrollPhysics(),
         onPageChanged: (p) => setState(() {
           final delta = p - _basePage;
-          sel = view == 2 ? plus(_anchor, delta * 7) : plus(_anchor, delta);
+          sel = view == 2
+              ? plus(_anchor, -(_anchor.weekday % 7) + delta * 7)
+              : plus(_anchor, delta);
         }),
         itemBuilder: (c, p) {
           final delta = p - _basePage;
-          final target = view == 2 ? plus(_anchor, delta * 7) : plus(_anchor, delta);
+          final target = view == 2
+              ? plus(_anchor, -(_anchor.weekday % 7) + delta * 7)
+              : plus(_anchor, delta);
           return timeline(target);
         },
       );
@@ -760,8 +854,12 @@ class _FormState extends State<EventForm> {
   }
 
   void submit() {
-    if (DateTime.parse(d['end'] as String).isBefore(DateTime.parse(d['start'] as String))) {
-      d['end'] = d['start'];
+    final start = DateTime.parse(d['start'] as String);
+    if (d['allDay'] == true) {
+      d['start'] = day(start).toIso8601String();
+      d['end'] = day(start).add(const Duration(days: 1)).subtract(const Duration(seconds: 1)).toIso8601String();
+    } else if (DateTime.parse(d['end'] as String).isBefore(start)) {
+      d['end'] = start.toIso8601String();
     }
     widget.onSave(Ev(d));
     Navigator.pop(context);
