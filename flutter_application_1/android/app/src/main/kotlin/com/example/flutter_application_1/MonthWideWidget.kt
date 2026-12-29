@@ -45,7 +45,7 @@ class MonthWideWidget : HomeWidgetProvider() {
         val currentYear = cal.get(Calendar.YEAR)
         val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         cal.set(Calendar.DAY_OF_MONTH, 1)
-        val firstDayOffset = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Senin = 0
+        val firstDayOffset = cal.get(Calendar.DAY_OF_WEEK) - 1 // Minggu = 0
 
         // Libur nasional tanggal tetap (format: "tanggal-bulan")
         val fixedHolidays = setOf(
@@ -74,7 +74,7 @@ class MonthWideWidget : HomeWidgetProvider() {
             ssb.append(label)
             val end = ssb.length
 
-            val isSunday = (firstDayOffset + d - 1) % 7 == 6
+            val isSunday = (firstDayOffset + d - 1) % 7 == 0
             val isHoliday = fixedHolidays.contains("$d-$currentMonth") ||
                 yearlyHolidays.contains("$d-$currentMonth-$currentYear")
 
