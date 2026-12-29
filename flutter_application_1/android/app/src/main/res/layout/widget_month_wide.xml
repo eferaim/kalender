@@ -3,8 +3,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:paddingLeft="16dp"
-    android:paddingRight="16dp"
+    android:paddingLeft="18dp"
+    android:paddingRight="18dp"
     android:paddingTop="14dp"
     android:paddingBottom="14dp"
     android:gravity="center_vertical"
@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:text="Selasa"
             android:textColor="#FF3B30"
-            android:textSize="15sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -35,7 +35,7 @@
             android:layout_marginBottom="-4dp"
             android:text="29"
             android:textColor="#1C1C1E"
-            android:textSize="48sp"
+            android:textSize="52sp"
             android:textStyle="bold" />
 
         <TextView
@@ -44,40 +44,40 @@
             android:layout_height="wrap_content"
             android:text="Des 2026"
             android:textColor="#8E8E93"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Bagian Kanan: Kalender Mini Rata Kiri-Atas (Lurus per kolom) -->
+    <!-- Bagian Kanan: Kalender Mini Memenuhi Sisa Lebar -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.75"
+        android:layout_weight="2"
         android:orientation="vertical"
-        android:paddingLeft="10dp"
-        android:gravity="center_vertical">
+        android:paddingLeft="12dp"
+        android:gravity="center">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
-            android:gravity="start"
-            android:letterSpacing="0.06"
+            android:gravity="center"
+            android:letterSpacing="0.08"
             android:text=" M  S  S  R  K  J  S"
             android:textColor="#8E8E93"
-            android:textSize="10.5sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/wm_grid"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
             android:fontFamily="monospace"
-            android:gravity="start"
-            android:letterSpacing="0.06"
-            android:lineSpacingExtra="4dp"
+            android:gravity="center"
+            android:letterSpacing="0.08"
+            android:lineSpacingExtra="5dp"
             android:text=" 1  2  3  4  5  6  7"
             android:textColor="#1C1C1E"
-            android:textSize="10.5sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 </LinearLayout>
