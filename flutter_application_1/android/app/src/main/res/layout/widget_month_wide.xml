@@ -3,26 +3,20 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:padding="14dp"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp"
     android:gravity="center_vertical"
     android:background="@drawable/widget_bg_white">
 
-    <!-- Bagian Kiri: Bulan, Hari, Tanggal Besar -->
+    <!-- Bagian Kiri: Hari (Merah) -> Tanggal Besar -> Bulan & Tahun -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/wm_month"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="DESEMBER"
-            android:textColor="#8E8E93"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+        android:gravity="center">
 
         <TextView
             android:id="@+id/wm_day"
@@ -37,22 +31,53 @@
             android:id="@+id/wm_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="-4dp"
+            android:layout_marginBottom="-4dp"
             android:text="29"
-            android:textColor="#000000"
-            android:textSize="40sp"
+            android:textColor="#1C1C1E"
+            android:textSize="48sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wm_month"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Des 2026"
+            android:textColor="#8E8E93"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Bagian Kanan: Kalender Mini 1 Bulan -->
-    <TextView
-        android:id="@+id/wm_grid"
+    <!-- Bagian Kanan: Kalender Mini Rata Kiri-Atas (Lurus per kolom) -->
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.8"
-        android:gravity="center"
-        android:fontFamily="monospace"
-        android:lineSpacingExtra="3dp"
-        android:text="M  S  S  R  K  J  S\n 1  2  3  4  5  6  7"
-        android:textColor="#1C1C1E"
-        android:textSize="10.5sp" />
+        android:layout_weight="1.75"
+        android:orientation="vertical"
+        android:paddingLeft="10dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:gravity="start"
+            android:letterSpacing="0.06"
+            android:text=" M  S  S  R  K  J  S"
+            android:textColor="#8E8E93"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wm_grid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:gravity="start"
+            android:letterSpacing="0.06"
+            android:lineSpacingExtra="4dp"
+            android:text=" 1  2  3  4  5  6  7"
+            android:textColor="#1C1C1E"
+            android:textSize="10.5sp" />
+    </LinearLayout>
 </LinearLayout>
